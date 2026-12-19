@@ -16,6 +16,7 @@ To add a shop that runs on one of these platforms, add an entry to config.json.
 
 from __future__ import annotations
 
+import asyncio
 import html
 import json
 import re
@@ -305,6 +306,9 @@ class Store:
 
     async def _get(self, client: httpx.AsyncClient, url: str, accept: str) -> httpx.Response:
         r = await client.get(url, headers={**BROWSER_HEADERS, "Accept": accept})
+        if r.status_code == 429:  # rate limited: wait a moment and try once more
+            await asyncio.sleep(min(float(r.headers.get("Retry-After", "2") or 2), 5))
+            r = await client.get(url, headers={**BROWSER_HEADERS, "Accept": accept})
         if r.status_code in (403, 429, 503):
             raise StoreBlocked(f"HTTP {r.status_code}")
         r.raise_for_status()
