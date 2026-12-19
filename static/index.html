@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PartScout · Egyptian parts price agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f2ec; --panel: #fffdf8; --ink: #1d1b16; --muted: #6b665a; --line: #e3ded2;
+  --accent: #b4521c; --accent-ink: #fff; --accent-soft: #f6e6da; --chip: #ece8dd;
+  --ok: #2f7a4b; --ok-soft: #e1f0e6; --bad: #b23a3a; --bad-soft: #f6e0dd; --warn: #8a6a12;
+  --user: #1d1b16; --user-ink: #f4f2ec;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15140f; --panel: #1e1c16; --ink: #ece7da; --muted: #a39d8e; --line: #34312a;
+    --accent: #e07a3a; --accent-ink: #1a0e05; --accent-soft: #3a2516; --chip: #2a2720;
+    --ok: #6cc28b; --ok-soft: #1c3324; --bad: #e57d7d; --bad-soft: #3a1f1f; --warn: #d9b44a;
+    --user: #ece7da; --user-ink: #15140f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans);
+  display: flex; flex-direction: column;
+}
+a { color: var(--accent); }
+button, select, textarea { font: inherit; color: inherit; }
+
+/* ---------- header */
+header {
+  display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 30px; height: 30px; color: var(--accent); flex: none; }
+.brand h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+.brand p { margin: 0; font-size: 12px; color: var(--muted); }
+.spacer { flex: 1; }
+.model-box { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+select {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+  max-width: 220px; font-family: var(--mono); font-size: 12.5px;
+}
+.stores-strip {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 20px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--muted); align-items: center;
+}
+.stores-strip .chip { background: var(--chip); border-radius: 99px; padding: 2px 10px; color: var(--ink); }
+
+/* ---------- first-launch setup */
+.setup { padding: 14px 20px 0; }
+.setup-card {
+  max-width: 880px; margin: 0 auto; border: 1px solid var(--line); background: var(--panel);
+  border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 8px;
+}
+.setup-card.err { border-color: var(--bad); }
+.setup-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.setup-top strong { font-size: 14.5px; }
+.setup-top span { font-size: 12.5px; color: var(--muted); }
+.bar { height: 8px; background: var(--chip); border-radius: 99px; overflow: hidden; position: relative; }
+.bar > i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 99px; transition: width .5s; }
+.bar.busy > i { width: 30% !important; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { from { left: -30%; } to { left: 100%; } }
+.setup-detail { font: 12.5px var(--mono); color: var(--muted); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.setup-note { font-size: 12.5px; color: var(--muted); }
+.setup-card.err .setup-note { color: var(--bad); font-family: var(--mono); overflow-wrap: anywhere; }
+.retry { justify-self: start; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+
+/* ---------- chat */
+main { flex: 1; overflow-y: auto; }
+.thread { max-width: 880px; margin: 0 auto; padding: 24px 20px 40px; }
+.empty { padding: 8vh 0 0; }
+.empty h2 { font-size: clamp(24px, 4vw, 34px); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; font-weight: 600; }
+.empty h2 em { font-style: normal; color: var(--accent); }
+.empty p { color: var(--muted); max-width: 560px; margin: 0 0 22px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.examples button {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 7px 14px;
+  cursor: pointer; font-size: 14px;
+}
+.examples button:hover { border-color: var(--accent); color: var(--accent); }
+
+.msg { margin: 0 0 22px; display: flex; }
+.msg.user { justify-content: flex-end; }
+.msg.user .bubble {
+  background: var(--user); color: var(--user-ink); border-radius: 16px 16px 4px 16px;
+  padding: 9px 14px; max-width: 78%; white-space: pre-wrap; word-wrap: break-word;
+}
+.msg.bot .body { width: 100%; }
+.status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.spin {
+  width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .8s linear infinite; flex: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.note { font-size: 13px; padding: 7px 11px; border-radius: 8px; margin: 0 0 10px; }
+.note.warn { background: var(--accent-soft); color: var(--warn); }
+.note.err { background: var(--bad-soft); color: var(--bad); }
+
+.plan { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.plan code, .answer code {
+  font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 6px; border-radius: 5px; color: var(--ink);
+}
+.progress { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; border: 1px solid var(--line);
+  border-radius: 99px; padding: 3px 10px 3px 8px; background: var(--panel);
+}
+.pill .n { font-family: var(--mono); color: var(--muted); }
+.pill.ok .n { color: var(--ok); }
+.pill.bad { border-color: var(--bad-soft); }
+.pill.bad .n { color: var(--bad); }
+.pill .tick { width: 12px; text-align: center; font-size: 11px; }
+
+/* ---------- results */
+.group {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  margin: 0 0 14px; overflow: hidden;
+}
+.group-head {
+  display: flex; align-items: baseline; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line);
+}
+.group-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.group-head h3 code { font-family: var(--mono); font-size: 13.5px; color: var(--accent); background: none; padding: 0; }
+.group-head span { font-size: 12.5px; color: var(--muted); }
+.row {
+  display: grid; grid-template-columns: 30px 46px minmax(0, 1fr) auto auto; gap: 12px; align-items: center;
+  padding: 10px 14px; border-bottom: 1px solid var(--line); transition: background .2s;
+}
+.row:last-of-type { border-bottom: 0; }
+.row.flash { background: var(--accent-soft); }
+.row .id { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: center; }
+.row img, .row .noimg {
+  width: 46px; height: 46px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--line);
+}
+.row .title { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.row .meta { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.store-name { font-weight: 500; color: var(--ink); }
+.stock { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; }
+.stock.in { background: var(--ok-soft); color: var(--ok); }
+.stock.out { background: var(--bad-soft); color: var(--bad); }
+.stock.unk { background: var(--chip); color: var(--muted); }
+.best {
+  font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
+  background: var(--accent); color: var(--accent-ink); padding: 1px 7px; border-radius: 4px;
+}
+.price { font-family: var(--mono); font-weight: 500; font-size: 14.5px; white-space: nowrap; text-align: right; }
+.price small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.open {
+  text-decoration: none; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px;
+  white-space: nowrap; color: var(--ink);
+}
+.open:hover { border-color: var(--accent); color: var(--accent); }
+.row.out .title, .row.out .price { opacity: .55; }
+.group-foot { padding: 9px 14px; font-size: 12.5px; color: var(--muted); background: var(--bg); border-top: 1px solid var(--line); }
+.group-foot a { color: var(--muted); text-decoration-color: var(--line); }
+.group-foot a:hover { color: var(--accent); }
+.nomatch { padding: 14px; font-size: 14px; color: var(--muted); }
+
+.answer { font-size: 15px; overflow-wrap: anywhere; }
+.answer p { margin: 0 0 10px; }
+.answer ul { margin: 0 0 10px; padding-inline-start: 20px; }
+a.cite {
+  display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border-radius: 5px; text-align: center;
+  font: 500 11.5px/18px var(--mono); background: var(--accent-soft); color: var(--accent); text-decoration: none;
+  vertical-align: 1px;
+}
+a.cite:hover { background: var(--accent); color: var(--accent-ink); }
+.cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- composer */
+footer { border-top: 1px solid var(--line); background: var(--panel); }
+.composer { max-width: 880px; margin: 0 auto; padding: 12px 20px 14px; }
+.box {
+  display: flex; align-items: flex-end; gap: 10px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 14px; padding: 8px 8px 8px 14px;
+}
+.box:focus-within { border-color: var(--accent); }
+textarea {
+  flex: 1; border: 0; outline: 0; background: transparent; resize: none; max-height: 180px; padding: 6px 0;
+  line-height: 1.45;
+}
+.send {
+  border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); padding: 8px 16px;
+  font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.send.stop { background: var(--ink); color: var(--bg); }
+.send:disabled { opacity: .4; cursor: default; }
+.hint { font-size: 11.5px; color: var(--muted); margin-top: 7px; display: flex; gap: 14px; flex-wrap: wrap; }
+.hint kbd { font-family: var(--mono); font-size: 11px; background: var(--chip); padding: 0 5px; border-radius: 4px; }
+.linkbtn { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; font-size: 11.5px; text-decoration: underline; }
+
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; padding: 10px 14px; }
+  .brand p { display: none; }
+  .stores-strip { flex-wrap: nowrap; overflow-x: auto; padding: 8px 14px; white-space: nowrap; }
+  .hint span:first-child { display: none; }
+  .thread, .composer { padding-left: 14px; padding-right: 14px; }
+  .row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "img info price" "img info open"; row-gap: 6px; }
+  .row .id { display: none; }
+  .row img, .row .noimg { grid-area: img; width: 40px; height: 40px; }
+  .row .info { grid-area: info; }
+  .row .price { grid-area: price; }
+  .row .open { grid-area: open; justify-self: end; padding: 4px 9px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="8" y="8" width="16" height="16" rx="2.5"/>
+      <path d="M12 8V4M16 8V4M20 8V4M12 28v-4M16 28v-4M20 28v-4M8 12H4M8 16H4M8 20H4M28 12h-4M28 16h-4M28 20h-4"/>
+      <circle cx="12.5" cy="12.5" r="1.3" fill="currentColor" stroke="none"/>
+    </svg>
+    <div>
+      <h1>PartScout</h1>
+      <p>Compares electronic part prices across Egyptian stores</p>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="model-box">
+    <span class="dot" id="dot"></span>
+    <select id="model" title="Local model"><option>loading…</option></select>
+  </div>
+</header>
+<div class="stores-strip" id="stores"><span>Stores:</span></div>
+
+<div class="setup" id="setup" hidden>
+  <div class="setup-card" id="setupCard">
+    <div class="setup-top"><strong id="setupTitle">Setting up the AI model</strong><span id="setupSub">first launch only</span></div>
+    <div class="bar" id="setupBar"><i></i></div>
+    <div class="setup-detail"><span id="setupLeft"></span><span id="setupRight"></span></div>
+    <div class="setup-note" id="setupNote">You can already search the stores while this finishes. Answers get the AI summary once it's ready.</div>
+    <button class="retry" id="setupRetry" hidden>Try again</button>
+  </div>
+</div>
+
+<main id="scroll">
+  <div class="thread" id="thread">
+    <div class="empty" id="empty">
+      <h2>Ask for any part.<br><em>I'll check the shops</em> and compare prices.</h2>
+      <p>Your local model reads the question, searches every store at once, and sends back the matches with
+        prices and links. Works in English or Arabic.</p>
+      <div class="examples" id="examples">
+        <button>How much is an ESP32?</button>
+        <button>Compare LM7805 and AMS1117 prices</button>
+        <button>Arduino Nano CH340</button>
+        <button>بكام الـ HC-SR04؟</button>
+        <button>/search 1N4007, NE555</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="composer">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Ask about a part, e.g. “price of IRF540N”…" dir="auto"></textarea>
+      <button class="send" id="send">Send</button>
+    </div>
+    <div class="hint">
+      <span><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
+      <span><kbd>/search part1, part2</kbd> skips the model and searches directly</span>
+      <button class="linkbtn" id="clear">New chat</button>
+    </div>
+  </div>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const thread = $("#thread"), scroller = $("#scroll"), input = $("#input"), sendBtn = $("#send"), modelSel = $("#model");
+let history = [];          // [{role, content}] sent to the server
+let controller = null;     // AbortController of the running request
+let storeNames = [];
+
+const store = {            // localStorage can be unavailable: never let it break the page
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function money(p) {
+  return p == null ? "—" : p.toLocaleString("en-US", { minimumFractionDigits: p % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140; }
+function scrollDown(force) { if (force || nearBottom()) scroller.scrollTop = scroller.scrollHeight; }
+
+/* ---------- tiny markdown with [n] citations */
+function renderMarkdown(text, items) {
+  const byId = new Map(items.map((it) => [String(it.id), it]));
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/(^|\W)_([^_\n]+)_(?=\W|$)/g, "$1<em>$2</em>")
+    .replace(/\[(\d{1,3})(?:\s*[,،]\s*(\d{1,3}))*\]/g, (m) => {
+      return m.slice(1, -1).split(/\s*[,،]\s*/).map((n) => {
+        const it = byId.get(n);
+        if (!it) return esc(`[${n}]`);
+        const tip = `${it.store} · ${it.title} · ${money(it.price)} EGP`;
+        return `<a class="cite" href="${esc(it.url)}" target="_blank" rel="noopener" data-id="${n}" title="${esc(tip)}">${n}</a>`;
+      }).join("");
+    });
+  const blocks = text.trim().split(/\n{2,}/);
+  return blocks.map((b) => {
+    const lines = b.split("\n");
+    if (lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l))) {
+      return "<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""))}</li>`).join("") + "</ul>";
+    }
+    return `<p>${lines.map((l) => inline(l.replace(/^#{1,6}\s+/, ""))).join("<br>")}</p>`;
+  }).join("");
+}
+
+/* ---------- message views */
+function addUser(text) {
+  $("#empty")?.remove();
+  const el = document.createElement("div");
+  el.className = "msg user";
+  el.innerHTML = `<div class="bubble" dir="auto">${esc(text)}</div>`;
+  thread.appendChild(el);
+  scrollDown(true);
+}
+
+function addBot() {
+  const el = document.createElement("div");
+  el.className = "msg bot";
+  el.innerHTML = `<div class="body">
+      <div class="notes"></div>
+      <div class="plan" hidden></div>
+      <div class="progress" hidden></div>
+      <div class="results"></div>
+      <div class="status"><span class="spin"></span><span class="status-text">Thinking…</span></div>
+      <div class="answer" dir="auto"></div>
+    </div>`;
+  thread.appendChild(el);
+  scrollDown(true);
+  const view = {
+    el, text: "", items: [], pills: new Map(), nQueries: 1,
+    q: (s) => el.querySelector(s),
+    status(t) { const s = this.q(".status"); if (t) { s.hidden = false; this.q(".status-text").textContent = t; } else s.hidden = true; },
+    note(t, kind) { const n = document.createElement("div"); n.className = `note ${kind}`; n.textContent = t; this.q(".notes").appendChild(n); },
+  };
+  return view;
+}
+
+function onPlan(view, ev) {
+  view.nQueries = ev.queries.length;
+  const plan = view.q(".plan");
+  plan.hidden = false;
+  plan.innerHTML = `Searching ${ev.stores.length} stores for ${ev.queries.map((q) => `<code>${esc(q)}</code>`).join(" ")}`;
+  const prog = view.q(".progress");
+  prog.hidden = false;
+  for (const name of ev.stores) {
+    const pill = document.createElement("span");
+    pill.className = "pill";
+    pill.innerHTML = `<span class="tick"><span class="spin" style="width:10px;height:10px"></span></span>${esc(name)} <span class="n"></span>`;
+    prog.appendChild(pill);
+    view.pills.set(name, { el: pill, left: ev.queries.length, found: 0, bad: [] });
+  }
+  view.status("Searching stores…");
+}
+
+function onStore(view, ev) {
+  const p = view.pills.get(ev.store);
+  if (!p) return;
+  p.left -= 1;
+  if (ev.status === "ok") p.found += ev.count; else p.bad.push(ev.status === "blocked" ? "blocked" : "error");
+  if (ev.error) p.el.title = `${ev.query}: ${ev.error}`;
+  if (p.left > 0) { p.el.querySelector(".n").textContent = p.found ? `${p.found}…` : ""; return; }
+  const failedAll = p.bad.length === view.nQueries;
+  p.el.classList.add(failedAll ? "bad" : "ok");
+  p.el.querySelector(".tick").textContent = failedAll ? "✕" : "✓";
+  p.el.querySelector(".n").textContent = failedAll ? p.bad[0] : `${p.found} found`;
+}
+
+function stockBadge(s) {
+  if (s === true) return `<span class="stock in">In stock</span>`;
+  if (s === false) return `<span class="stock out">Out of stock</span>`;
+  return `<span class="stock unk">Stock: check site</span>`;
+}
+
+function onResults(view, ev) {
+  const wrap = view.q(".results");
+  view.items = ev.groups.flatMap((g) => g.items);
+  for (const g of ev.groups) {
+    const best = g.items.find((it) => it.in_stock !== false && it.price != null);
+    const ok = g.stores.filter((s) => s.status === "ok");
+    const failed = g.stores.filter((s) => s.status !== "ok");
+    const noMatch = ok.filter((s) => s.matched === 0);
+    const box = document.createElement("section");
+    box.className = "group";
+    let html = `<div class="group-head"><h3>Results for <code>${esc(g.query)}</code></h3>
+      <span>${g.items.length} match${g.items.length === 1 ? "" : "es"} · ${ok.length}/${g.stores.length} stores answered</span></div>`;
+    if (!g.items.length) html += `<div class="nomatch">No close match in the stores that answered. Try another name or the exact part number.</div>`;
+    for (const it of g.items) {
+      const img = it.image
+        ? `<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'noimg'}))">`
+        : `<div class="noimg"></div>`;
+      html += `<div class="row${it.in_stock === false ? " out" : ""}" id="item-${view.el.dataset.n}-${it.id}" data-id="${it.id}">
+        <div class="id">${it.id}</div>${img}
+        <div class="info"><div class="title">${esc(it.title)}</div>
+          <div class="meta"><span class="store-name">${esc(it.store)}</span>${stockBadge(it.in_stock)}${it === best ? `<span class="best">Best price</span>` : ""}</div></div>
+        <div class="price">${money(it.price)} <small>${esc(it.currency || "EGP")}</small></div>
+        <a class="open" href="${esc(it.url)}" target="_blank" rel="noopener">Open ↗</a>
+      </div>`;
+    }
+    const links = g.stores.map((s) => `<a href="${esc(s.search_url)}" target="_blank" rel="noopener">${esc(s.store)}</a>`).join(" · ");
+    let foot = `Full search on: ${links}`;
+    if (noMatch.length) foot += `<br>No close match at: ${noMatch.map((s) => esc(s.store)).join(", ")}`;
+    if (failed.length) foot += `<br>Couldn't search: ${failed.map((s) => `${esc(s.store)} (${esc(s.status === "blocked" ? "blocked the request" : s.error || "error")})`).join(", ")}`;
+    html += `<div class="group-foot">${foot}</div>`;
+    box.innerHTML = html;
+    wrap.appendChild(box);
+  }
+  scrollDown();
+}
+
+function renderAnswer(view, streaming) {
+  const a = view.q(".answer");
+  a.innerHTML = renderMarkdown(view.text, view.items);
+  a.classList.toggle("cursor", !!streaming);
+}
+
+/* ---------- send */
+let msgCounter = 0;
+async function send(text) {
+  text = text.trim();
+  if (!text || controller) return;
+  addUser(text);
+  history.push({ role: "user", content: text });
+  input.value = ""; autosize();
+  const view = addBot();
+  view.el.dataset.n = ++msgCounter;
+  controller = new AbortController();
+  setBusy(true);
+  let historyText = null;
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history, model: modelSel.value || null }),
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) throw new Error(`Server error ${res.status}`);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        switch (ev.type) {
+          case "status": view.status(ev.text); break;
+          case "warning": view.note(ev.text, "warn"); break;
+          case "error": view.note(ev.text, "err"); break;
+          case "plan": onPlan(view, ev); break;
+          case "store": onStore(view, ev); break;
+          case "results": onResults(view, ev); break;
+          case "token": view.status(null); view.text += ev.text; renderAnswer(view, true); break;
+          case "done": historyText = ev.history_text; break;
+        }
+        scrollDown();
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") view.note(`Connection problem: ${e.message}. Is the PartScout server still running?`, "err");
+    else view.note("Stopped.", "warn");
+  } finally {
+    view.status(null);
+    renderAnswer(view, false);
+    history.push({ role: "assistant", content: historyText || view.text || "(no answer)" });
+    controller = null;
+    setBusy(false);
+    input.focus();
+  }
+}
+
+function setBusy(b) {
+  sendBtn.textContent = b ? "Stop" : "Send";
+  sendBtn.classList.toggle("stop", b);
+}
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; }
+
+sendBtn.addEventListener("click", () => controller ? controller.abort() : send(input.value));
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!controller) send(input.value); }
+});
+$("#examples").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") send(e.target.textContent); });
+$("#clear").addEventListener("click", () => { if (controller) controller.abort(); history = []; location.reload(); });
+
+/* hovering a citation highlights its row */
+thread.addEventListener("mouseover", (e) => {
+  const c = e.target.closest("a.cite");
+  if (!c) return;
+  const msg = c.closest(".msg");
+  const row = msg?.querySelector(`.row[data-id="${c.dataset.id}"]`);
+  if (row) { row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 900); }
+});
+
+/* ---------- startup: stores, models, first-launch setup */
+let mode = "external";
+async function loadModels() {
+  const dot = $("#dot");
+  try {
+    const m = await (await fetch("/api/models")).json();
+    if (m.ok && m.models.length) {
+      const saved = store.get("partscout.model");
+      modelSel.innerHTML = m.models.map((n) => `<option>${esc(n)}</option>`).join("");
+      modelSel.value = m.models.includes(saved) ? saved : m.default;
+      modelSel.disabled = mode === "bundled";
+      dot.className = "dot ok"; dot.title = "AI model is running";
+    } else {
+      modelSel.innerHTML = `<option value="">${mode === "bundled" ? "AI model getting ready…" : "model offline · search only"}</option>`;
+      dot.className = "dot bad"; dot.title = m.error || "No models found";
+    }
+  } catch {
+    modelSel.innerHTML = `<option value="">server unreachable</option>`;
+  }
+}
+
+function fmtEta(s) {
+  if (!s || !isFinite(s)) return "";
+  if (s < 60) return `about ${Math.max(1, Math.round(s))} s left`;
+  return `about ${Math.round(s / 60)} min left`;
+}
+
+let setupTimer = null, lastSetupState = null;
+async function pollSetup() {
+  clearTimeout(setupTimer);
+  let st;
+  try { st = await (await fetch("/api/setup")).json(); } catch { setupTimer = setTimeout(pollSetup, 3000); return; }
+  const box = $("#setup"), card = $("#setupCard"), bar = $("#setupBar");
+  if (st.mode !== "bundled") { box.hidden = true; return; }
+  const titles = {
+    idle: "Starting up…", checking: "Checking files…", downloading_engine: "Downloading the AI engine",
+    downloading: `Downloading the AI model · ${st.model || ""}`, verifying: "Checking the download",
+    starting: "Loading the AI model into memory", error: "The AI model couldn't start",
+  };
+  if (st.state === "ready") {
+    box.hidden = true;
+    if (lastSetupState !== "ready") loadModels();
+  } else {
+    box.hidden = false;
+    card.classList.toggle("err", st.state === "error");
+    $("#setupTitle").textContent = titles[st.state] || st.message || "Setting up…";
+    $("#setupSub").textContent = st.state === "error" ? "" : "first launch only";
+    const pct = st.total ? Math.min(100, (st.downloaded || 0) / st.total * 100) : null;
+    bar.hidden = st.state === "error";
+    bar.classList.toggle("busy", pct == null);
+    bar.firstElementChild.style.width = pct == null ? "" : pct.toFixed(1) + "%";
+    $("#setupLeft").textContent = pct == null ? (st.state === "starting" ? "this takes 10–60 seconds" : "")
+      : `${pct.toFixed(1)}% · ${st.downloaded_h} of ${st.total_h}`;
+    $("#setupRight").textContent = st.state.startsWith("downloading") && st.speed ? `${st.speed_h} · ${fmtEta(st.eta)}` : "";
+    $("#setupNote").textContent = st.state === "error"
+      ? st.message
+      : "You can already search the stores while this finishes. Answers get the AI summary once it's ready.";
+    $("#setupRetry").hidden = st.state !== "error";
+    if (lastSetupState === "ready" || lastSetupState === null) loadModels();
+  }
+  lastSetupState = st.state;
+  setupTimer = setTimeout(pollSetup, st.state === "ready" ? 5000 : st.state === "error" ? 4000 : 1000);
+}
+$("#setupRetry").addEventListener("click", async () => {
+  $("#setupRetry").hidden = true;
+  await fetch("/api/setup/retry", { method: "POST" });
+  setTimeout(pollSetup, 300);
+});
+
+async function init() {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    mode = info.mode || "external";
+    storeNames = info.stores.filter((s) => s.enabled).map((s) => s.name);
+    $("#stores").innerHTML = `<span>Stores:</span>` + storeNames.map((n) => `<span class="chip">${esc(n)}</span>`).join("");
+  } catch {}
+  await loadModels();
+  pollSetup();
+}
+modelSel.addEventListener("change", () => store.set("partscout.model", modelSel.value));
+init();
+input.focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "llm": {
+    "provider": "bundled",
+    "_providers": "bundled = PartScout downloads and runs its own model (default). ollama = use your Ollama (base_url http://localhost:11434). openai = any OpenAI-compatible server, e.g. llama-server or LM Studio (base_url http://localhost:8080/v1).",
+    "base_url": "http://localhost:11434",
+    "model": "",
+    "temperature": 0.3,
+    "timeout_seconds": 300
+  },
+  "bundled": {
+    "model": {
+      "name": "Qwen3-4B-Instruct-2507 (Q4_K_M)",
+      "alias": "Qwen3-4B-Instruct-2507",
+      "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "size": 2497281120,
+      "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
+    },
+    "port": 8081,
+    "context_size": 8192,
+    "load_timeout_seconds": 600
+  },
+  "search": {
+    "timeout_seconds": 15,
+    "max_queries": 3,
+    "max_results_per_store": 4,
+    "min_relevance": 0.6,
+    "cache_minutes": 10
+  },
+  "stores": [
+    {
+      "name": "Makers Electronics",
+      "type": "woocommerce",
+      "base_url": "https://makerselectronics.com",
+      "enabled": true
+    },
+    {
+      "name": "Electra Store",
+      "type": "jsonld",
+      "base_url": "https://electra.store",
+      "search_url": "https://electra.store/products?q={q}",
+      "enabled": true
+    },
+    {
+      "name": "Future Electronics",
+      "type": "shopify",
+      "base_url": "https://store.fut-electronics.com",
+      "enabled": true
+    },
+    {
+      "name": "RAM Electronics",
+      "type": "odoo",
+      "base_url": "https://www.ram-e-shop.com",
+      "enabled": true
+    },
+    {
+      "name": "Spark Electronics",
+      "type": "woocommerce",
+      "base_url": "https://spark-e-shop.com",
+      "enabled": true
+    },
+    {
+      "name": "Amazon.eg",
+      "type": "amazon",
+      "base_url": "https://www.amazon.eg",
+      "enabled": true
+    }
+  ]
+}

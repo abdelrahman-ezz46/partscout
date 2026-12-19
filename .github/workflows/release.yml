@@ -1,0 +1,84 @@
+name: Build and release
+
+# Push a tag like v1.0.0 to build the Windows .exe and the Mac app, test both
+# with the real AI model, and publish them on the Releases page.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+
+  build:
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+            exe: PartScout.exe
+            asset: PartScout-Windows-x64.zip
+          - os: macos-latest
+            target: macos-arm64
+            exe: PartScout
+            asset: PartScout-macOS-AppleSilicon.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: pip install -r requirements.txt pyinstaller pefile
+      - name: Build the app
+        run: pyinstaller partscout.spec --noconfirm --clean
+      - name: Add the AI engine, config and docs
+        run: python tools/assemble.py --target ${{ matrix.target }} --dist dist/PartScout
+      - name: Self-test the packaged app with the real model
+        shell: bash
+        timeout-minutes: 45
+        run: ./dist/PartScout/${{ matrix.exe }} --selftest --models-dir "$RUNNER_TEMP/models"
+      - name: Show engine log
+        if: always()
+        shell: bash
+        run: tail -n 60 dist/PartScout/logs/llama-server.log || true
+      - name: Zip
+        run: python tools/assemble.py --target ${{ matrix.target }} --dist dist/PartScout --zip ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          compression-level: 0
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "${{ github.ref_name }}" out/*.zip \
+            --repo "${{ github.repository }}" \
+            --title "PartScout ${{ github.ref_name }}" \
+            --notes-file .github/RELEASE_NOTES.md
