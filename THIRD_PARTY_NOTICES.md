@@ -1,6 +1,6 @@
 # Third-party software and models
 
-PartScout's own code is MIT-licensed (see LICENSE). It ships or downloads:
+PartScout's own code is © 2026 Abdelrahman Ezz Eldin. It ships or downloads:
 
 | Component | Use | License |
 |---|---|---|

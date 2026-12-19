@@ -111,6 +111,6 @@ tests/               parser, ranking, runtime tests + fake services
 
 Tests: `pip install pytest && python -m pytest`
 
-## License
+## Credits
 
-MIT for PartScout's code. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for llama.cpp, the model and the libraries. PartScout isn't affiliated with any of the stores.
+© 2026 Abdelrahman Ezz Eldin. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for llama.cpp, the model and the libraries. PartScout isn't affiliated with any of the stores.

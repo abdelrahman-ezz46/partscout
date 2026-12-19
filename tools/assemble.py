@@ -103,8 +103,7 @@ def assemble(target: str, dist: Path) -> None:
     if not dist.exists():
         sys.exit(f"{dist} not found - run pyinstaller first")
     shutil.copy2(ROOT / "config.json", dist / "config.json")
-    for extra in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-        shutil.copy2(ROOT / extra, dist / extra)
+    shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", dist / "THIRD_PARTY_NOTICES.md")
 
     llama = dist / "runtime" / "llama"
     print(f"Fetching llama.cpp {LLAMA_TAG} for {target}…")
