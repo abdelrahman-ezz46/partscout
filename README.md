@@ -90,7 +90,7 @@ To find a shop's platform: if `https://shop/wp-json/` answers, it's WooCommerce.
 
 ## How releases are built
 
-Pushing a tag like `v1.0.1` starts [`.github/workflows/release.yml`](.github/workflows/release.yml). It runs the tests, builds the Windows `.exe` and the Mac app with PyInstaller, and adds the pinned llama.cpp engine (plus the Microsoft C++ runtime DLLs it needs on Windows). Then it **runs each packaged app in self-test mode on a real Windows and Mac machine**: download the real model, start the engine, run real AI requests in English and Arabic, and load the web page. Only builds that pass are published on the Releases page.
+Every push to `main`, and every release you publish on GitHub (**Releases → Draft a new release**), starts [`.github/workflows/release.yml`](.github/workflows/release.yml). It runs the tests, builds the Windows `.exe` and the Mac app with PyInstaller, and adds the pinned llama.cpp engine (plus the Microsoft C++ runtime DLLs it needs on Windows). Then it **runs each packaged app in self-test mode on a real Windows and Mac machine**: download the real model, start the engine, run real AI requests in English and Arabic, and load the web page. Only builds that pass get attached to the release. For a push to `main`, the zips are in the run's *Artifacts*.
 
 To build one yourself: `pip install -r requirements.txt pyinstaller`, `pyinstaller partscout.spec`, `python tools/assemble.py --target windows-x64` (or `macos-arm64`).
 

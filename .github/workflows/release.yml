@@ -1,10 +1,15 @@
 name: Build and release
 
-# Push a tag like v1.0.0 to build the Windows .exe and the Mac app, test both
-# with the real AI model, and publish them on the Releases page.
+# Every push to main builds the Windows .exe and the Mac app and tests both with
+# the real AI model (download them from the run's Artifacts).
+# Publishing a release on GitHub (Releases > Draft a new release) does the same
+# and attaches the two zips to that release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths-ignore: ["**.md", "assets/**"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -65,7 +70,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -73,12 +78,14 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - name: Publish the release
+      - name: Attach the zips to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           ls -la out
-          gh release create "${{ github.ref_name }}" out/*.zip \
-            --repo "${{ github.repository }}" \
-            --title "PartScout ${{ github.ref_name }}" \
-            --notes-file .github/RELEASE_NOTES.md
+          gh release upload "$TAG" out/*.zip --clobber --repo "${{ github.repository }}"
+          body="$(gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq .body)"
+          if [ -z "$body" ]; then
+            gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file .github/RELEASE_NOTES.md
+          fi
