@@ -51,12 +51,13 @@ ANSWER_PROMPT = """You are an electronics shopping assistant for Egypt. You just
 The products found are listed below as numbered items, with prices in EGP.
 
 Write a short comparison:
-- Start with the best pick: the cheapest item that is in stock and really is the part the user asked for. Cite items like [3].
-- Mention useful differences (variant, chip, pins, original vs clone) when the titles show them.
+- Each search has a line "Cheapest in stock". That item is the cheapest one already worked out for you: recommend it as the best pick, unless its title shows it isn't the part the user asked for. Don't compare prices yourself.
+- Cite items like [3].
+- Mention differences only when they are written in the titles (variant, chip, pin count, connector). Don't guess anything the titles don't say, such as whether a board is original or a clone.
 - Say if something is out of stock, or looks like an accessory instead of the part itself.
 - Use only the prices and facts in the list. Never invent prices, stores or links, and don't print URLs: the user sees clickable cards and every [n] becomes a link.
 - If nothing matched, say so and suggest other names or part numbers to try.
-- Under 150 words. Reply in the language the user wrote in (Arabic or English)."""
+- Under 120 words. Reply in the language the user wrote in (Arabic or English)."""
 
 CHAT_PROMPT = """You are PartScout, a friendly assistant for electronics hobbyists and engineers in Egypt.
 You can search these stores when the user asks about buying or pricing a part: {stores}.
@@ -131,10 +132,22 @@ def fmt_stock(s: bool | None) -> str:
     return {True: "in stock", False: "out of stock"}.get(s, "stock not shown")
 
 
+def best_item(items: list[dict]) -> dict | None:
+    """Cheapest close match that isn't marked out of stock (items come ranked)."""
+    good = [i for i in items if i["in_stock"] is not False and i["price"] is not None]
+    if not good:
+        return None
+    top = [i for i in good if i.get("relevance", 1) >= 0.9] or good
+    return min(top, key=lambda i: i["price"])
+
+
 def results_as_text(groups: list[dict]) -> str:
     lines = []
     for g in groups:
         lines.append(f'Search: "{g["query"]}"')
+        best = best_item(g["items"])
+        if best:
+            lines.append(f'  Cheapest in stock: [{best["id"]}] {best["store"]}, {fmt_price(best["price"])}')
         if not g["items"]:
             lines.append("  (no matching products)")
         for it in g["items"]:
@@ -153,8 +166,7 @@ def fallback_summary(groups: list[dict]) -> str:
         if not items:
             parts.append(f'No close match for **{g["query"]}** in the stores that answered.')
             continue
-        avail = [i for i in items if i["in_stock"] is not False and i["price"] is not None]
-        best = avail[0] if avail else items[0]
+        best = best_item(items) or items[0]
         parts.append(
             f'Cheapest match for **{g["query"]}**: {best["store"]}, {fmt_price(best["price"])} [{best["id"]}]'
             + ("" if best["in_stock"] is not False else " (out of stock)")

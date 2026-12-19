@@ -27,7 +27,7 @@ import httpx
 import uvicorn
 
 from app import paths
-from app.agent import ANSWER_PROMPT, Agent, parse_plan
+from app.agent import ANSWER_PROMPT, Agent, results_as_text
 from app.main import VERSION, create_app, load_config
 from app.runtime import RuntimeManager, free_port
 
@@ -86,10 +86,15 @@ async def selftest(cfg: dict, models_dir: Path | None) -> int:
                 print(f"[selftest] FAIL: unexpected plan (error={err})")
                 return 1
 
-        listing = ('Search: "ESP32"\n'
-                   "  [1] Makers Electronics | ESP32 Development Board 30-Pin CP2102 | 280.00 EGP | in stock\n"
-                   "  [2] Electra Store | ESP32 Development Board 30 Pin Micro USB | 265.00 EGP | in stock\n"
-                   "  [3] Future Electronics | ESP32 Development Board 38 Pins | 450.00 EGP | out of stock")
+        items = [
+            {"id": 1, "store": "Electra Store", "title": "ESP32 Development Board 30 Pin Micro USB",
+             "price": 265.0, "in_stock": True, "relevance": 1.0},
+            {"id": 2, "store": "Makers Electronics", "title": "ESP32 Development Board 30-Pin CP2102",
+             "price": 280.0, "in_stock": True, "relevance": 1.0},
+            {"id": 3, "store": "Future Electronics", "title": "ESP32 Development Board 38 Pins",
+             "price": 450.0, "in_stock": False, "relevance": 1.0},
+        ]
+        listing = results_as_text([{"query": "ESP32", "items": items, "stores": []}])
         msgs = [{"role": "system", "content": ANSWER_PROMPT},
                 {"role": "user", "content": f"how much is an ESP32?\n\n--- Store results ---\n{listing}"}]
         t, text = time.monotonic(), ""
@@ -99,8 +104,10 @@ async def selftest(cfg: dict, models_dir: Path | None) -> int:
         if len(text.strip()) < 20:
             print("[selftest] FAIL: answer too short")
             return 1
-        if "[" not in text:
-            print("[selftest] note: the answer has no [n] citations this time")
+        if "[1]" in text:
+            print("[selftest] answer cites the cheapest in-stock item [1]")
+        else:
+            print("[selftest] note: the answer doesn't cite the cheapest item [1] this time")
 
         # the web app itself, with the already running engine
         port = free_port(8765)
@@ -123,8 +130,10 @@ async def selftest(cfg: dict, models_dir: Path | None) -> int:
             try:
                 r = await c.get(f"http://127.0.0.1:{port}/api/search", params={"q": "ESP32"}, timeout=60)
                 g = r.json()
-                print("[selftest] live store check: " + ", ".join(
-                    f"{s['store']}={s['status']}/{s['found']}" for s in g.get("stores", [])))
+                for s in g.get("stores", []):
+                    err = f" ({s['error']})" if s.get("error") else ""
+                    print(f"[selftest] live store check: {s['store']}: {s['status']}, "
+                          f"{s['found']} found, {s['matched']} matched{err}")
             except Exception as e:
                 print(f"[selftest] live store check skipped: {e}")
         server.should_exit = True

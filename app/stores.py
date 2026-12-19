@@ -253,8 +253,10 @@ _AMAZON_BLOCK = re.compile(
 
 
 def parse_amazon_search(page: str, store: str, base_url: str) -> list[Product]:
-    if _AMAZON_BLOCK.search(page[:20000]) and 's-search-result' not in page:
-        raise StoreBlocked("Amazon answered with a captcha page")
+    if "s-search-result" not in page and "s-main-slot" not in page:
+        # a captcha, a JavaScript bot check or an error page instead of results
+        why = "a captcha page" if _AMAZON_BLOCK.search(page[:20000]) else "a page without search results"
+        raise StoreBlocked(f"Amazon answered with {why} (bot check)")
     soup = BeautifulSoup(page, "html.parser")
     out: list[Product] = []
     for div in soup.select('div[data-component-type="s-search-result"]'):

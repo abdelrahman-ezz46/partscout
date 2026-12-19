@@ -124,3 +124,22 @@ def test_think_filter_split_tags():
     out = "".join(f.feed(c) for c in chunks) + f.flush()
     assert out == "Hello  world!"
     assert strip_think("<think>x</think>{\"a\":1}") == '{"a":1}'
+
+
+def test_amazon_bot_page_without_results_is_blocked():
+    with pytest.raises(StoreBlocked):
+        parse_amazon_search("<html><body><script>challenge()</script></body></html>", "Amazon.eg", "https://www.amazon.eg")
+    assert parse_amazon_search('<div class="s-main-slot"></div>', "Amazon.eg", "https://www.amazon.eg") == []
+
+
+def test_best_item_and_listing():
+    from app.agent import best_item, results_as_text
+    items = [
+        {"id": 1, "store": "A", "title": "ESP32 case", "price": 50.0, "in_stock": True, "relevance": 0.7},
+        {"id": 2, "store": "B", "title": "ESP32 board", "price": 280.0, "in_stock": True, "relevance": 1.0},
+        {"id": 3, "store": "C", "title": "ESP32 board", "price": 265.0, "in_stock": True, "relevance": 1.0},
+        {"id": 4, "store": "D", "title": "ESP32 board", "price": 200.0, "in_stock": False, "relevance": 1.0},
+    ]
+    assert best_item(items)["id"] == 3  # cheapest close match that's in stock
+    text = results_as_text([{"query": "ESP32", "items": items, "stores": []}])
+    assert "Cheapest in stock: [3] C, 265.00 EGP" in text
